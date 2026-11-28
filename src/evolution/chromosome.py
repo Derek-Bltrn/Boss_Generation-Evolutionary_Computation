@@ -1,5 +1,16 @@
+from itertools import accumulate
+
 from src.game.boss import BossConfig, MovementPattern
 
+
+ATTACK_SLOT_COUNT = 3
+ATTACK_GENE_WIDTH = 3
+ATTACK_ID_COUNT = 2 ** ATTACK_GENE_WIDTH
+ATTACK_BITS = ATTACK_SLOT_COUNT * ATTACK_GENE_WIDTH
+GENE_WIDTHS = (ATTACK_GENE_WIDTH,) * ATTACK_SLOT_COUNT + (4, 3, 4, 2, 3, 3, 4)
+CHROMOSOME_LENGTH = sum(GENE_WIDTHS)
+GENE_ENDS = tuple(accumulate(GENE_WIDTHS))
+GENE_SLICES = tuple(slice(start, end) for start, end in zip((0, *GENE_ENDS[:-1]), GENE_ENDS))
 
 PROJECTILE_SPEEDS = (100, 140, 180, 220, 260, 300, 340, 380)
 
@@ -23,11 +34,12 @@ BOSS_HEALTH_VALUES = (
 
 def decode_attack_patterns(bits: str) -> tuple[int, int, int]:
     """Decode the three 3-bit attack genes from a nine-bit segment."""
-    if len(bits) != 9 or any(bit not in "01" for bit in bits):
+    if len(bits) != ATTACK_BITS or any(bit not in "01" for bit in bits):
         raise ValueError("Attack genes must contain exactly nine binary digits.")
 
-    patterns = (int(bits[:3], 2), int(bits[3:6], 2), int(bits[6:], 2))
-    if len(set(patterns)) != 3:
+    first, second, third = (int(bits[slot], 2) for slot in GENE_SLICES[:ATTACK_SLOT_COUNT])
+    patterns = (first, second, third)
+    if len(set(patterns)) != ATTACK_SLOT_COUNT:
         raise ValueError("Attack genes must encode three distinct attack IDs.")
 
     return patterns
@@ -89,18 +101,24 @@ def decode_boss_health(bits: str) -> int:
     return BOSS_HEALTH_VALUES[int(bits, 2)]
 
 
+def split_chromosome(bits: str) -> tuple[str, ...]:
+    """Split a binary chromosome into its ordered genes."""
+    if len(bits) != CHROMOSOME_LENGTH or any(bit not in "01" for bit in bits):
+        raise ValueError("A boss chromosome must contain exactly 32 binary digits.")
+    return tuple(bits[gene] for gene in GENE_SLICES)
+
+
 def decode_chromosome(bits: str) -> BossConfig:
     """Decode a 32-bit chromosome into a playable boss configuration."""
-    if len(bits) != 32:
-        raise ValueError("A boss chromosome must contain exactly 32 binary digits.")
+    *attacks, count, speed, cadence, movement, movement_speed, radius, health = split_chromosome(bits)
 
     return BossConfig(
-        attack_patterns=decode_attack_patterns(bits[:9]),
-        projectile_count=decode_projectile_count(bits[9:13]),
-        projectile_speed=decode_projectile_speed(bits[13:16]),
-        fire_interval=decode_fire_interval(bits[16:20]),
-        movement_pattern=decode_movement_pattern(bits[20:22]),
-        movement_speed=decode_movement_speed(bits[22:25]),
-        projectile_radius=decode_projectile_radius(bits[25:28]),
-        max_health=decode_boss_health(bits[28:]),
+        attack_patterns=decode_attack_patterns("".join(attacks)),
+        projectile_count=decode_projectile_count(count),
+        projectile_speed=decode_projectile_speed(speed),
+        fire_interval=decode_fire_interval(cadence),
+        movement_pattern=decode_movement_pattern(movement),
+        movement_speed=decode_movement_speed(movement_speed),
+        projectile_radius=decode_projectile_radius(radius),
+        max_health=decode_boss_health(health),
     )
