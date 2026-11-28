@@ -84,10 +84,8 @@ class Player:
             self.invulnerability_ticks = config.PLAYER_INVULNERABILITY_TICKS
 
     def collides_with(self, projectile):
-        distance = pygame.Vector2(
-            self.x - projectile.x,
-            self.y - projectile.y
-        ).length()
-
-        return distance <= self.radius + projectile.radius
+        dx = self.x - projectile.x
+        dy = self.y - projectile.y
+        combined_radius = self.radius + projectile.radius
+        return dx * dx + dy * dy <= combined_radius * combined_radius
 
