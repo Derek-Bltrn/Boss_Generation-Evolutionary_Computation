@@ -43,9 +43,14 @@ class FitnessEvaluatorTests(unittest.TestCase):
                     evaluator.evaluate_many((OVAL, duplicate_attack))
             pool_class.return_value.run_batch.assert_not_called()
 
-    def test_fitness_rewards_distance_from_seventy_wins(self):
-        for wins, score in ((0, 30), (25, 55), (60, 90), (70, 100), (80, 90), (100, 70)):
+    def test_fitness_normalizes_distance_to_either_extreme(self):
+        cases = ((0, 0), (35, 50), (60, 600 / 7), (70, 100), (80, 200 / 3), (85, 50), (100, 0))
+        for wins, score in cases:
             with self.subTest(wins=wins):
                 result = FitnessResult(wins)
                 self.assertEqual(result.win_rate, wins / 100)
-                self.assertEqual(result.fitness, score)
+                self.assertAlmostEqual(result.fitness, score)
+
+        scores = [FitnessResult(wins).fitness for wins in range(101)]
+        self.assertTrue(all(first < second for first, second in zip(scores[:70], scores[1:71])))
+        self.assertTrue(all(first > second for first, second in zip(scores[70:100], scores[71:])))

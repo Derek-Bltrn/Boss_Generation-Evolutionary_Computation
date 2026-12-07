@@ -21,8 +21,12 @@ class FitnessResult:
         return self.wins / len(EVALUATION_SEEDS)
 
     @property
-    def fitness(self) -> int:
-        return 100 - abs(self.wins - TARGET_WINS)
+    def fitness(self) -> float:
+        if self.wins <= TARGET_WINS:
+            return 100 * self.wins / TARGET_WINS
+
+        total_fights = len(EVALUATION_SEEDS)
+        return 100 * (total_fights - self.wins) / (total_fights - TARGET_WINS)
 
 
 class FitnessEvaluator:
@@ -73,4 +77,4 @@ if __name__ == "__main__":
         parser.error(str(error))
 
     print(f"Player wins: {result.wins}/{len(EVALUATION_SEEDS)} ({result.win_rate:.1%})")
-    print(f"Fitness: {result.fitness}/100")
+    print(f"Fitness: {result.fitness:.2f}/100")
